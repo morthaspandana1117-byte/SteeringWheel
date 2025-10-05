@@ -1,36 +1,69 @@
-import cv2
-import numpy as np
+# direct inputs
+# source to this solution and code:
+# http://stackoverflow.com/questions/14489013/simulate-python-keypresses-for-controlling-a-game
+# http://www.gamespp.com/directx/directInputKeyboardScanCodes.html
+
+import ctypes
+import time
+
+SendInput = ctypes.windll.user32.SendInput
 
 
-cam = cv2.VideoCapture(0)
-cv2.namedWindow('Colour Detection')
+W = 0x11
+A = 0x1E
+S = 0x1F
+D = 0x20
+Space = 0x39
 
-def window(x):
-    pass
+# C struct redefinitions
+PUL = ctypes.POINTER(ctypes.c_ulong)
+class KeyBdInput(ctypes.Structure):
+    _fields_ = [("wVk", ctypes.c_ushort),
+                ("wScan", ctypes.c_ushort),
+                ("dwFlags", ctypes.c_ulong),
+                ("time", ctypes.c_ulong),
+                ("dwExtraInfo", PUL)]
 
-cv2.createTrackbar('Hue', 'Colour Detection', 0, 179, window)
-cv2.createTrackbar('Saturation', 'Colour Detection', 0, 255, window)
-cv2.createTrackbar('Value', 'Colour Detection', 0, 255, window)
+class HardwareInput(ctypes.Structure):
+    _fields_ = [("uMsg", ctypes.c_ulong),
+                ("wParamL", ctypes.c_short),
+                ("wParamH", ctypes.c_ushort)]
 
-while(True):
-    ret, img = cam.read()
-    img = np.flip(img,axis=1)
-    img = cv2.resize(img, (480,360))
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    blurred = cv2.GaussianBlur(hsv, (11, 11), 0)
+class MouseInput(ctypes.Structure):
+    _fields_ = [("dx", ctypes.c_long),
+                ("dy", ctypes.c_long),
+                ("mouseData", ctypes.c_ulong),
+                ("dwFlags", ctypes.c_ulong),
+                ("time",ctypes.c_ulong),
+                ("dwExtraInfo", PUL)]
 
-    h = cv2.getTrackbarPos('Hue', 'Colour Detection')
-    s = cv2.getTrackbarPos('Saturation', 'Colour Detection')
-    v = cv2.getTrackbarPos('Value', 'Colour Detection')
+class Input_I(ctypes.Union):
+    _fields_ = [("ki", KeyBdInput),
+                 ("mi", MouseInput),
+                 ("hi", HardwareInput)]
 
-    lower_colour = np.array([h, s, v])
-    upper_colour = np.array([180, 255, 255])
-    mask = cv2.inRange(hsv, lower_colour, upper_colour)
-    cv2.imshow('Colour Detection', cv2.bitwise_and(img, img, mask=mask))
+class Input(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_ulong),
+                ("ii", Input_I)]
 
-    key = cv2.waitKey(1) & 0xFF
-    if key == ord("q"):
-        break
+# Actuals Functions
 
-cam.release()
-cv2.destroyAllWindows()
+def PressKey(hexKeyCode):
+    extra = ctypes.c_ulong(0)
+    ii_ = Input_I()
+    ii_.ki = KeyBdInput( 0, hexKeyCode, 0x0008, 0, ctypes.pointer(extra) )
+    x = Input( ctypes.c_ulong(1), ii_ )
+    ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
+
+def ReleaseKey(hexKeyCode):
+    extra = ctypes.c_ulong(0)
+    ii_ = Input_I()
+    ii_.ki = KeyBdInput( 0, hexKeyCode, 0x0008 | 0x0002, 0, ctypes.pointer(extra) )
+    x = Input( ctypes.c_ulong(1), ii_ )
+    ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
+
+if __name__ == '__main__':
+    PressKey(0x11)
+    time.sleep(1)
+    ReleaseKey(0x11)
+    time.sleep(1)
